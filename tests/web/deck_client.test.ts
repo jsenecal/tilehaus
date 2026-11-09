@@ -9,7 +9,7 @@ const CARD: DeckCard = {
   type: 2, entity: "switch.fan", title: "Fan", w: 2, h: 2, entity2: "",
   icon: "", iconAlt: "", activeColor: -1, inactiveColor: -1,
   hideLabel: false, detail: false, followColor: false, showHilo: false,
-  transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 0, row: 0,
+  transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 0, row: 0, condOp: 0, condEntity: "", condValue: "",
 };
 
 // A fetch stub that returns queued responses and records requests.

@@ -1,11 +1,19 @@
 /** Versioned binary document for on-device tile-deck configuration. */
-export const DECK_DOCUMENT_VERSION = 7;
+export const DECK_DOCUMENT_VERSION = 8;
 export const DECK_HEADER_SIZE = 16;         // v1/v2 header
 export const DECK_HEADER_SIZE_V3 = 20;      // v3+ appends a 4-byte deck accent
 export const DECK_HEADER_SIZE_V5 = 20;      // v5 header (accent + page table)
 export const DECK_HEADER_SIZE_V6 = 22;      // v6 appends gridCols/gridRows; v7 keeps it
 // v7: each page name in the page table is followed by one byte of page options.
 export const DECK_PAGE_BACK = 1;            // the page shows a Back button
+// v8: each card ends with a visibility condition: one op byte, then (op != 0)
+// the condition's entity and value strings. The tile shows only while it holds.
+export const DECK_COND_NONE = 0;            // always shown
+export const DECK_COND_IS = 1;              // state is one of the comma-separated values
+export const DECK_COND_IS_NOT = 2;          // state is none of them
+export const DECK_COND_ABOVE = 3;           // numeric state > value
+export const DECK_COND_BELOW = 4;           // numeric state < value
+export const DECK_COND_MAX = 4;
 export const DECK_ACCENT_DEFAULT = -1;      // -1 = use the built-in card colours
 export const DECK_ALIGN_DEFAULT = 5;        // v4 align byte: halign|(valign<<2); 5 = centre/centre
 export const DECK_GRID_COLS_DEFAULT = 10;
@@ -44,6 +52,9 @@ export interface DeckCard {
   page: number;           // which page this card lives on (0 = Home)
   col: number;           // grid column 0..GRID_COLUMNS-1
   row: number;           // grid row, 0-based
+  condOp: number;         // visibility condition (DECK_COND_*); 0 = always shown
+  condEntity: string;     // the entity the condition reads (op != 0)
+  condValue: string;      // what it compares against
 }
 
 /** A decoded deck plus its document-level settings. */
@@ -120,8 +131,16 @@ function encodeCard(card: DeckCard): Uint8Array {
     | (card.showHilo ? 8 : 0) | (card.transparent ? 16 : 0)
     | (card.showWeather ? 0 : 32) | (card.showClock ? 0 : 64)
     | (card.tightMargins ? 128 : 0);
+  // Condition fields may be missing from a hand-written spec: none = always shown.
+  const condOp = card.condOp ?? DECK_COND_NONE;
+  if (!Number.isInteger(condOp) || condOp < 0 || condOp > DECK_COND_MAX) fail("condOp out of range");
   const strings = [entity, title, entity2, icon, iconAlt];
-  const body = new Uint8Array(16 + strings.reduce((n, s) => n + 1 + s.length, 0));
+  if (condOp !== DECK_COND_NONE) {
+    const condEntity = encodeString(card.condEntity ?? "", "condEntity", DECK_MAX_STRING_BYTES);
+    if (condEntity.length === 0) fail("a tile's visibility condition needs an entity");
+    strings.push(condEntity, encodeString(card.condValue ?? "", "condValue", DECK_MAX_STRING_BYTES));
+  }
+  const body = new Uint8Array(16 + 1 + strings.reduce((n, s) => n + 1 + s.length, 0));
   body[0] = card.type;
   body[1] = checkByte(card.w, "w");
   body[2] = checkByte(card.h, "h");
@@ -133,11 +152,12 @@ function encodeCard(card: DeckCard): Uint8Array {
   body[14] = checkByte(card.align, "align");
   body[15] = checkByte(card.page, "page");
   let offset = 16;
-  for (const s of strings) {
+  strings.forEach((s, i) => {
     body[offset++] = s.length;
     body.set(s, offset);
     offset += s.length;
-  }
+    if (i === 4) body[offset++] = condOp;  // the op byte follows the five base strings
+  });
   return body;
 }
 
@@ -200,7 +220,7 @@ export function decodeDeckDocument(input: Uint8Array): DeckDocument {
     fail("invalid deck document header");
   }
   const version = readU16(input, 4);
-  if (version !== 5 && version !== 6 && version !== 7) fail("invalid deck document header");
+  if (version < 5 || version > 8) fail("invalid deck document header");
   const headerSize = version >= 6 ? DECK_HEADER_SIZE_V6 : DECK_HEADER_SIZE_V5;
   if (input.length < headerSize ||
       readU16(input, 6) !== headerSize ||
@@ -242,13 +262,23 @@ export function decodeDeckDocument(input: Uint8Array): DeckDocument {
     const entity2 = readString(input, offset, "entity2"); offset = entity2.next;
     const icon = readString(input, offset, "icon"); offset = icon.next;
     const iconAlt = readString(input, offset, "iconAlt"); offset = iconAlt.next;
+    let condOp = DECK_COND_NONE, condEntity = "", condValue = "";
+    if (version >= 8) {
+      if (offset >= input.length) fail("truncated condition");
+      condOp = input[offset++]!;
+      if (condOp > DECK_COND_MAX) fail("unknown condition");
+      if (condOp !== DECK_COND_NONE) {
+        const e = readString(input, offset, "condEntity"); offset = e.next; condEntity = e.value;
+        const v = readString(input, offset, "condValue"); offset = v.next; condValue = v.value;
+      }
+    }
     cards.push({
       type, entity: entity.value, title: title.value, w, h, entity2: entity2.value,
       icon: icon.value, iconAlt: iconAlt.value, activeColor, inactiveColor,
       hideLabel: (flags & 1) !== 0, detail: (flags & 2) !== 0, followColor: (flags & 4) !== 0,
       showHilo: (flags & 8) !== 0, transparent: (flags & 16) !== 0,
       showWeather: (flags & 32) === 0, showClock: (flags & 64) === 0,
-      tightMargins: (flags & 128) !== 0, align, page, col, row,
+      tightMargins: (flags & 128) !== 0, align, page, col, row, condOp, condEntity, condValue,
     });
   }
   if (offset !== input.length) fail("trailing bytes after deck records");

@@ -113,13 +113,13 @@ Clears the stored deck (needs the session key and `If-Match`, same rules as `PUT
 
 ## Applying a new deck
 
-A `PUT` that only changes how tiles look (their title, icon, colours, label, alignment and background, and the deck's accent) applies **in place**:
+A `PUT` that only changes how tiles look (their title, icon, colours, label, alignment and background, a visibility rule on the same entity, and the deck's accent) applies **in place**:
 the panel rebuilds just those tiles, keeps running, and answers with
 `X-Deck-Applied: live`. Every tile keeps its Home Assistant state, so the
 rebuilt ones show it at once.
 
 Anything else (a tile added, removed, moved, resized, retyped or pointed at
-another entity, a page or grid change, the Details / follow-colour / header
+another entity, a visibility rule on a new entity, a page or grid change, the Details / follow-colour / header
 options) applies by **rebooting**, as does `DELETE`. ESPHome tells Home
 Assistant which entities the panel follows only when HA connects, so a deck
 that follows different ones needs a fresh start. Expect the panel to briefly
@@ -193,7 +193,10 @@ off. `--key <hex>` uses a key you already have instead.
       "transparent": false,
       "showWeather": true,
       "showClock": true,
-      "tightMargins": false
+      "tightMargins": false,
+      "condOp": 1,
+      "condEntity": "binary_sensor.office_occupancy",
+      "condValue": "on"
     }
   ]
 }
@@ -204,6 +207,13 @@ off. `--key <hex>` uses a key you already have instead.
 file can also be a bare array of cards instead of the full object — in that
 case `pages`, `gridCols`, `gridRows`, and `accent` fall back to their
 defaults (`["Home"]`, `10`, `6`, `-1`).
+
+`condOp` sets a [visibility condition](cards.md#conditional-tiles): `0`
+always shown, `1` is, `2` is not, `3` above, `4` below. With `condOp` above
+`0`, `condEntity` is required. The three fields may be left out (always
+shown), so specs written before conditions existed still push. Decks that use
+them are DECK v8, which needs the firmware that adds conditions; it still
+reads v5 to v7.
 
 ### Example
 

@@ -1,4 +1,5 @@
-import { cardFieldDefs, patchForField, fieldValue, matchEntities } from "../../web/card_fields";
+import { cardFieldDefs, conditionMet, conditionSummary, patchForCondOp, patchForField, fieldValue, matchEntities } from "../../web/card_fields";
+import { defaultCard } from "../../web/editor_state";
 import { type DeckCard } from "../../web/model/deck";
 
 function assert(cond: boolean, message: string): void {
@@ -6,6 +7,24 @@ function assert(cond: boolean, message: string): void {
 }
 
 export function runCardFieldsTests(): void {
+  // Visibility conditions: same answers as the firmware's tile_condition_test.
+  {
+    assert(conditionMet(0, "", ""), "no condition: shown");
+    assert(conditionMet(1, "open, opening", "Opening"), "is: any of a list, case-insensitive");
+    assert(!conditionMet(1, "on", ""), "is: no state yet = hidden");
+    assert(!conditionMet(2, "off,unavailable", "unavailable"), "is not");
+    assert(conditionMet(3, "25", "25.5") && !conditionMet(3, "25", "25"), "above");
+    assert(!conditionMet(4, "20", "unavailable") && !conditionMet(3, "20", "30abc"), "non-number hides");
+    assert(conditionMet(4, " -5 ", "-10"), "below, negative");
+    const card = { ...defaultCard(2), entity: "cover.garage" };
+    assert(conditionSummary(card) === "", "always shown: no summary");
+    const patch = patchForCondOp(card, 1);
+    assert(patch.condEntity === "cover.garage", "turning a condition on borrows the tile's entity");
+    const on = { ...card, ...patch, condValue: "open" };
+    assert(conditionSummary(on) === "Shown when cover.garage is open", "summary");
+    assert(patchForCondOp({ ...on, condEntity: "sensor.x" }, 3).condEntity === undefined, "keeps a chosen entity");
+  }
+
   // Default card (e.g. Toggle=2): Entity + Title label, no Entity 2.
   {
     const defs = cardFieldDefs(2);

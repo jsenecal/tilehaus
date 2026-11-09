@@ -119,6 +119,13 @@ Every tile also has:
 - Type-specific flags such as **Hide label**, **Detail chevron**, **Follow
   colour**, and **Transparent background** — see
   [Card reference](cards.md#flags) for which types support which flags.
+- **Show this tile** — **Always**, or only while an entity *is*, *is not*,
+  *is above* or *is below* a value (see
+  [Conditional tiles](cards.md#conditional-tiles)). Picking a rule fills in
+  the tile's own entity, which you can change to any other; with Home
+  Assistant connected, the field shows that entity's current state. In the
+  preview a conditional tile carries an **IF** badge, and is dimmed with
+  **IF · HIDDEN NOW** while the panel would be hiding it.
 
 ## Home Assistant connection
 

@@ -2,6 +2,7 @@
 #include <string>
 
 #include "deck_live.h"
+#include "tile_condition.h"
 
 using namespace tilehaus;
 
@@ -69,5 +70,21 @@ int main() {
   assert(reboots([](DeckParts &d) { d.pages[1] = "Lamps"; }));
   assert(reboots([](DeckParts &d) { d.page_back[1] = false; }));
   assert(reboots([](DeckParts &d) { d.grid_cols = 10; }));
+  // A visibility rule on a new entity needs its subscription: a reboot.
+  assert(reboots([](DeckParts &d) {
+    d.cards[0].cond_op = kCondIs; d.cards[0].cond_entity = "binary_sensor.door"; d.cards[0].cond_value = "on";
+  }));
+  // Same entity, new op or value: rebuilt live.
+  {
+    DeckParts from = deck();
+    from.cards[0].cond_op = kCondIs;
+    from.cards[0].cond_entity = "binary_sensor.door";
+    from.cards[0].cond_value = "on";
+    DeckParts to = from;
+    to.cards[0].cond_op = kCondIsNot;
+    to.cards[0].cond_value = "off";
+    const LiveChange c = deck_live_change(from, to);
+    assert(c.live && c.cards.size() == 1 && c.cards[0] == 0);
+  }
   return 0;
 }

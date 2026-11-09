@@ -20,7 +20,7 @@ export function runEditorStateTests(): void {
     icon: "", iconAlt: "", activeColor: -1, inactiveColor: -1,
     hideLabel: false, detail: false, followColor: false,
     showHilo: false, transparent: false, showWeather: true, showClock: true,
-    tightMargins: false, align: 5, page: 0, col: 0, row: 0,
+    tightMargins: false, align: 5, page: 0, col: 0, row: 0, condOp: 0, condEntity: "", condValue: "",
   }, "defaultCard shape");
 
   // add selects the new card

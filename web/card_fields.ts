@@ -1,4 +1,4 @@
-import { type DeckCard } from "./model/deck";
+import { type DeckCard, DECK_COND_ABOVE, DECK_COND_BELOW, DECK_COND_IS, DECK_COND_IS_NOT, DECK_COND_NONE } from "./model/deck";
 
 export type FieldKey = "entity" | "entity2" | "title" | "iconAlt";
 
@@ -135,6 +135,66 @@ export function fieldValue(card: DeckCard, key: FieldKey): string {
     : key === "entity2" ? card.entity2
     : key === "iconAlt" ? card.iconAlt
     : card.title;
+}
+
+// ---- Visibility condition -----------------------------------------------
+
+export interface CondOpDef {
+  op: number;
+  label: string;   // in the "Show this tile" picker
+  words: string;   // in a summary: "front_door is on"
+  hint: string;    // under the value field
+}
+
+// The ops the panel evaluates (firmware/native/tile_condition.h), in picker order.
+export const COND_OPS: readonly CondOpDef[] = [
+  { op: DECK_COND_NONE, label: "Always", words: "", hint: "" },
+  { op: DECK_COND_IS, label: "Only when the entity is…", words: "is",
+    hint: "The state to match, e.g. on, open, home, playing. Several separated by commas match any of them." },
+  { op: DECK_COND_IS_NOT, label: "Only when the entity is not…", words: "is not",
+    hint: "The state(s) that hide the tile, e.g. off, or off, unavailable. Commas separate several." },
+  { op: DECK_COND_ABOVE, label: "Only when the entity is above…", words: "is above",
+    hint: "A number. The tile shows while the state is greater; a state that isn't a number hides it." },
+  { op: DECK_COND_BELOW, label: "Only when the entity is below…", words: "is below",
+    hint: "A number. The tile shows while the state is smaller; a state that isn't a number hides it." },
+];
+
+/** "Shown when binary_sensor.door is on", or "" for an always-shown tile. */
+export function conditionSummary(card: DeckCard): string {
+  const def = COND_OPS.find((d) => d.op === card.condOp);
+  if (def === undefined || card.condOp === DECK_COND_NONE) return "";
+  return `Shown when ${card.condEntity || "(no entity)"} ${def.words} ${card.condValue}`.trimEnd();
+}
+
+// Mirrors condition_met() in firmware/native/tile_condition.h, so the preview
+// hides what the panel would.
+export function conditionMet(op: number, value: string, state: string): boolean {
+  const norm = (v: string): string => v.trim().toLowerCase();
+  const inList = (): boolean => value.split(",").some((v) => norm(v) === norm(state));
+  const num = (v: string): number => (v.trim() === "" ? Number.NaN : Number(v));
+  switch (op) {
+    case DECK_COND_NONE: return true;
+    case DECK_COND_IS: return inList();
+    case DECK_COND_IS_NOT: return !inList();
+    case DECK_COND_ABOVE:
+    case DECK_COND_BELOW: {
+      const have = num(state), limit = num(value);
+      if (Number.isNaN(have) || Number.isNaN(limit)) return false;
+      return op === DECK_COND_ABOVE ? have > limit : have < limit;
+    }
+    default: return true;
+  }
+}
+
+/**
+ * The patch for picking a condition op. Turning one on borrows the tile's own
+ * entity when the condition has none yet, the commonest case ("show the garage
+ * tile while it's open").
+ */
+export function patchForCondOp(card: DeckCard, op: number): Partial<DeckCard> {
+  if (op === DECK_COND_NONE) return { condOp: op };
+  const borrow = card.condEntity === "" && card.entity.includes(".");
+  return borrow ? { condOp: op, condEntity: card.entity } : { condOp: op };
 }
 
 // Entity ids whose id STARTS WITH the query (case-insensitive), capped so the

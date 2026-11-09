@@ -1,6 +1,6 @@
 import {
   type DeckCard, DECK_MAX_CARD_COUNT, DECK_ACCENT_DEFAULT, DECK_ALIGN_DEFAULT,
-  DECK_GRID_COLS_DEFAULT, DECK_GRID_ROWS_DEFAULT,
+  DECK_GRID_COLS_DEFAULT, DECK_GRID_ROWS_DEFAULT, DECK_COND_NONE,
 } from "./model/deck";
 import { DISPLAY_W_DEFAULT, DISPLAY_H_DEFAULT } from "./model/grid_layout";
 import { placeTiles } from "./layout";
@@ -29,6 +29,7 @@ export function defaultCard(type: number): DeckCard {
     activeColor: -1, inactiveColor: -1, hideLabel: false, detail: false, followColor: false,
     showHilo: false, transparent: false, showWeather: true, showClock: true,
     tightMargins: false, align: DECK_ALIGN_DEFAULT, page: 0, col: 0, row: 0,
+    condOp: DECK_COND_NONE, condEntity: "", condValue: "",
   };
 }
 

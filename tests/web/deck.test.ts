@@ -1,4 +1,4 @@
-import { decodeDeck, decodeDeckDocument, encodeDeck, DeckConfigError, DECK_MAX_CARD_COUNT, DECK_MAX_DOCUMENT_BYTES, type DeckCard } from "../../web/model/deck";
+import { decodeDeck, decodeDeckDocument, encodeDeck, DeckConfigError, DECK_COND_ABOVE, DECK_COND_IS, DECK_MAX_CARD_COUNT, DECK_MAX_DOCUMENT_BYTES, type DeckCard } from "../../web/model/deck";
 import { readFileSync } from "node:fs";
 
 function deepEqual(actual: unknown, expected: unknown, message: string): void {
@@ -25,12 +25,12 @@ const BASIC: DeckCard[] = [
   {
     type: 4, entity: "light.desk", title: "Lamp", w: 2, h: 2, entity2: "",
     icon: "\u{F095F}", iconAlt: "\u{F1B1F}", activeColor: -1, inactiveColor: -1,
-    hideLabel: false, detail: false, followColor: true, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 0, row: 0,
+    hideLabel: false, detail: false, followColor: true, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 0, row: 0, condOp: 0, condEntity: "", condValue: "",
   },
   {
     type: 2, entity: "switch.fan", title: "Fan", w: 2, h: 2, entity2: "",
     icon: "", iconAlt: "", activeColor: 0x2e7d32, inactiveColor: -1,
-    hideLabel: true, detail: false, followColor: false, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 3, row: 0,
+    hideLabel: true, detail: false, followColor: false, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 3, row: 0, condOp: 0, condEntity: "", condValue: "",
   },
 ];
 
@@ -81,7 +81,7 @@ export function runDeckCodecTests(): void {
     const card: DeckCard = {
       type: 4, entity: "light.desk", title: "Lamp", w: 2, h: 3,
       entity2: "", icon: "", iconAlt: "", activeColor: -1, inactiveColor: -1,
-      hideLabel: false, detail: false, followColor: false, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 4, row: 2,
+      hideLabel: false, detail: false, followColor: false, showHilo: false, transparent: false, showWeather: true, showClock: true, tightMargins: false, align: 5, page: 0, col: 4, row: 2, condOp: 0, condEntity: "", condValue: "",
     };
     const round = decodeDeck(encodeDeck([card]));
     assert(round[0]!.col === 4 && round[0]!.row === 2, "col/row round-trip");
@@ -130,11 +130,38 @@ export function runDeckCodecTests(): void {
     const pinned = decodeDeckDocument(v7);
     assert(JSON.stringify(pinned.pages) === JSON.stringify(["Home", "Lights"]), "v7 fixture pages");
     assert(JSON.stringify(pinned.pageBack) === JSON.stringify([false, true]), "v7 fixture Back flags");
-    deepEqual(Array.from(encodeDeck(pinned.cards, pinned.accent, pinned.pages, pinned.gridCols, pinned.gridRows, pinned.pageBack)),
-      Array.from(v7), "v7 fixture re-encodes byte for byte");
+    assert(pinned.cards.every((c) => c.condOp === 0 && c.condEntity === "" && c.condValue === ""), "v7 tiles have no condition");
     // A page table cut off before a page's options byte is an error.
     const cut = encodeDeck([], -1, ["Home"]);
     throws(() => decodeDeckDocument(cut.slice(0, cut.length - 1)), "missing page options rejected");
+  }
+
+  // --- v8 visibility conditions ---
+  {
+    const plain: DeckCard = { ...BASIC[1]!, col: 0 };
+    const shown: DeckCard = { ...BASIC[1]!, type: 10, entity: "lock.front_door", title: "Door", col: 2,
+      hideLabel: false, activeColor: -1, condOp: DECK_COND_IS, condEntity: "binary_sensor.front_door", condValue: "on" };
+    const v8 = new Uint8Array(readFileSync("tests/firmware/fixtures/deck_v8_conditions.bin"));
+    const pinned = decodeDeckDocument(v8);
+    assert(pinned.cards[0]!.condOp === 0 && pinned.cards[0]!.condEntity === "", "plain tile: no condition");
+    assert(pinned.cards[1]!.condOp === DECK_COND_IS && pinned.cards[1]!.condEntity === "binary_sensor.front_door"
+      && pinned.cards[1]!.condValue === "on", "v8 fixture condition");
+    deepEqual(Array.from(encodeDeck(pinned.cards)), Array.from(v8), "v8 fixture re-encodes byte for byte");
+    deepEqual(decodeDeck(encodeDeck([plain, shown])), [plain, shown], "condition round-trips");
+    const above: DeckCard = { ...shown, condOp: DECK_COND_ABOVE, condEntity: "sensor.temp", condValue: "25" };
+    deepEqual(decodeDeck(encodeDeck([above])), [above], "numeric condition round-trips");
+    // With no condition, the entity and value are not stored.
+    const off = decodeDeck(encodeDeck([{ ...shown, condOp: 0 }]))[0]!;
+    assert(off.condEntity === "" && off.condValue === "", "op 0 drops the condition strings");
+    // A spec written before conditions (fields missing) encodes as always shown.
+    const legacy = { ...BASIC[0]! } as Partial<DeckCard>;
+    delete legacy.condOp; delete legacy.condEntity; delete legacy.condValue;
+    assert(decodeDeck(encodeDeck([legacy as DeckCard]))[0]!.condOp === 0, "missing condition = always shown");
+    throws(() => encodeDeck([{ ...shown, condEntity: "" }]), "condition without an entity rejected");
+    throws(() => encodeDeck([{ ...shown, condOp: 5 }]), "unknown condition op rejected");
+    const bad = encodeDeck([shown]);
+    bad[bad.length - 1 - 2 - 24 - 1 - 1] = 9;  // the op byte: op, len+entity(24), len+value(2)
+    throws(() => decodeDeck(bad), "unknown condition op rejected on decode");
   }
 
   // --- Action (23) to Media (29); 30 is not a type ---

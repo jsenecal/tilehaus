@@ -19,6 +19,7 @@
 #include "splash.h"
 #include "page_nav.h"
 #include "tile_scale.h"
+#include "tile_condition.h"
 
 namespace tilehaus {
 
@@ -76,9 +77,24 @@ inline void build_card(Card &card, lv_obj_t *cell, const CardConfig &cfg,
   tile_metrics() = {0, 0};
 }
 
-inline void bind_card(Card &card, const CardConfig &cfg) {
+// A tile with a visibility condition starts hidden and follows its entity.
+// Hidden tiles keep their grid slot, so nothing else moves. Registered while
+// ha_owner() is the card, so a rebuild drops this listener with the card's own.
+inline void bind_condition(lv_obj_t *cell, const CardConfig &cfg) {
+  if (cfg.cond_op == kCondNone || cfg.cond_entity.empty()) return;
+  lv_obj_add_flag(cell, LV_OBJ_FLAG_HIDDEN);
+  const int op = cfg.cond_op;
+  const std::string want = cfg.cond_value;
+  ha_subscribe(cfg.cond_entity, nullptr, [cell, op, want](const std::string &state) {
+    if (condition_met(op, want, state)) lv_obj_clear_flag(cell, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(cell, LV_OBJ_FLAG_HIDDEN);
+  });
+}
+
+inline void bind_card(Card &card, lv_obj_t *cell, const CardConfig &cfg) {
   ha_owner() = &card;
   card.bind(cfg);
+  bind_condition(cell, cfg);
   ha_owner() = nullptr;
   ha_flush_replays();
 }
@@ -128,7 +144,7 @@ inline void build_page(lv_obj_t *container, const std::vector<CardConfig> &deck,
   }
   poc_build_grid(container, tiles, unit_px, pad_px, gap_px, subdivisions,
                  base_cols, base_rows, override_cols, override_rows);
-  for (size_t i = start; i < cards.size(); ++i) bind_card(*cards[i], where[i].cfg);
+  for (size_t i = start; i < cards.size(); ++i) bind_card(*cards[i], where[i].cell, where[i].cfg);
 }
 
 // Builds `deck` into `root`. Assumes `root` has already been emptied.
@@ -259,7 +275,7 @@ inline void rebuild_tile(size_t i, const CardConfig &cfg) {
   t.cell = cell;
   t.cfg = cfg;
   cards[i] = std::move(card);
-  bind_card(*cards[i], cfg);
+  bind_card(*cards[i], cell, cfg);
 }
 
 // Apply a saved deck in place, when deck_live_change says it only changes

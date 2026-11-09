@@ -5,15 +5,18 @@
 #include <vector>
 
 #include "card_config.h"
+#include "tile_condition.h"
 
 namespace tilehaus {
 
-inline constexpr uint16_t kDeckDocumentVersion = 7;
+inline constexpr uint16_t kDeckDocumentVersion = 8;
 inline constexpr size_t kDeckHeaderSize = 16;     // v1/v2 header
 inline constexpr size_t kDeckHeaderSizeV3 = 20;   // v3 appends a 4-byte accent; also v5
 inline constexpr size_t kDeckHeaderSizeV6 = 22;   // v6 appends gridCols/gridRows; v7 keeps it
 // v7: each page name is followed by one byte of page options.
 inline constexpr uint8_t kDeckPageBack = 0x01;     // the page shows a Back button
+// v8: each tile ends with a condition op byte, then (op != 0) the condition's
+// entity and value strings. Ops are in tile_condition.h.
 inline constexpr size_t kDeckMaxCardCount = 128;
 // Capacity of the persisted deck blob (see DeckStore). Lives here so the codec
 // and its host tests can assert a max-size deck still fits without dragging in
@@ -66,9 +69,9 @@ inline bool decode_deck(const uint8_t *data, size_t len, std::vector<CardConfig>
   if (data[0] != 0x44 || data[1] != 0x45 || data[2] != 0x43 || data[3] != 0x4b)  // DECK
     return fail("not a deck document");
   const uint16_t version = read_u16(data + 4);
-  if (version < 5 || version > 7)
+  if (version < 5 || version > 8)
     return fail("deck format v" + std::to_string(version) +
-                " is not one this firmware reads (v5 to v7): update the panel's firmware");
+                " is not one this firmware reads (v5 to v8): update the panel's firmware");
   const size_t header_size = version >= 6 ? kDeckHeaderSizeV6 : kDeckHeaderSizeV3;  // v5 == 20
   if (len < header_size) return fail("truncated header");
   if (read_u16(data + 6) != header_size) return fail("bad header size");
@@ -132,6 +135,17 @@ inline bool decode_deck(const uint8_t *data, size_t len, std::vector<CardConfig>
         !read_string(data, len, offset, card.icon) ||
         !read_string(data, len, offset, card.icon_alt))
       return fail("truncated tile " + std::to_string(index + 1));
+    if (version >= 8) {
+      if (offset >= len) return fail("truncated tile " + std::to_string(index + 1));
+      const uint8_t op = data[offset++];
+      if (op > kCondOpMax)
+        return fail("tile " + std::to_string(index + 1) +
+                    " has a visibility condition this firmware doesn't know: update the panel's firmware");
+      card.cond_op = op;
+      if (op != 0 && (!read_string(data, len, offset, card.cond_entity) ||
+                      !read_string(data, len, offset, card.cond_value)))
+        return fail("truncated tile " + std::to_string(index + 1));
+    }
     parsed.push_back(std::move(card));
   }
   if (offset != len) return fail("unexpected bytes after the last tile");
