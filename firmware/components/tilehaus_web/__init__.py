@@ -14,6 +14,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 import esphome.final_validate as fv
 from esphome.components import mdns
+from esphome.components.esp32 import include_builtin_idf_component
 from esphome.const import CONF_PORT
 
 CODEOWNERS = ["@jsenecal"]
@@ -46,5 +47,9 @@ FINAL_VALIDATE_SCHEMA = _no_web_server
 
 
 async def to_code(config):
+    # The configurator's server (deck_ui_endpoint.h, deck_endpoint.h). ESPHome
+    # leaves esp_http_server out unless something asks; on a Wi-Fi build the
+    # captive portal used to, so an Ethernet-only build lost it.
+    include_builtin_idf_component("esp_http_server")
     cg.add_define("USE_WEBSERVER")
     cg.add_define("USE_WEBSERVER_PORT", config[CONF_PORT])

@@ -1,6 +1,7 @@
 // Cities the Clock card (type 27) offers, with their POSIX TZ rules. The panel
-// has no time zone database, so a world clock stores the rule itself (ESPHome's
-// parser applies it on the device). "" = the panel's own time zone, from HA.
+// has no time zone database, so a world clock stores the rule itself and the
+// panel parses it (firmware/native/posix_tz_parse.h). "" = the panel's own time
+// zone, from HA.
 //
 // Rules as of 2026: Mexico City dropped DST in 2022; others follow their
 // current law. A place that changes its rules needs its line updated here.
