@@ -13,6 +13,11 @@ need nothing.
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components.esp32 import include_builtin_idf_component
+
+try:  # ESPHome 2026.10+: TLS and the root certificate bundle are opt-in
+    from esphome.components.esp32 import request_tls, require_certificate_bundle
+except ImportError:  # older ESPHome compiles both in by default
+    request_tls = require_certificate_bundle = None
 from esphome.cpp_generator import RawExpression
 from esphome.helpers import cpp_string_escape
 
@@ -37,4 +42,8 @@ CONFIG_SCHEMA = cv.Schema(
 
 async def to_code(config):
     include_builtin_idf_component("esp_http_client")
+    # HTTPS covers verify against the root bundle (esp_crt_bundle.h in media_art.h).
+    if request_tls is not None:
+        request_tls()
+        require_certificate_bundle()
     cg.add_define("TILEHAUS_HA_URL", RawExpression(cpp_string_escape(config[CONF_HA_URL])))

@@ -210,6 +210,12 @@
         position: absolute; right: 8px; bottom: 8px; padding: 3px 6px; background: #f06a5a; color: #141414;
         font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 1px; z-index: 2;
       }
+      .pv-cond {
+        position: absolute; left: 8px; top: 8px; padding: 3px 6px; background: #141414; color: #b5e853;
+        font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 1px; z-index: 2;
+        pointer-events: none;
+      }
+      .pv-tile.cond-hidden { opacity: 0.45; }
       .pv-del {
         position: absolute; top: -18px; right: -18px; width: 36px; height: 36px; padding: 0; z-index: 4;
         display: grid; place-items: center; font-size: 18px; line-height: 1;
@@ -261,6 +267,7 @@
       .color input[type="color"]:disabled { opacity: 0.4; cursor: default; }
       .color label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.8rem; cursor: pointer; }
       .flags { display: flex; flex-direction: column; gap: 0.7rem; padding-top: 0.8rem; border-top: var(--line) solid var(--rule); }
+      .visibility { display: flex; flex-direction: column; gap: 0.95rem; padding-top: 0.8rem; border-top: var(--line) solid var(--rule); }
       .flag { display: flex; align-items: flex-start; gap: 0.55rem; cursor: pointer; }
       .flag input { margin-top: 2px; }
       .flag-text { display: flex; flex-direction: column; gap: 1px; }

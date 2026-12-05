@@ -223,5 +223,32 @@ flags are type-specific:
 | **Show hi/lo** | Header (11) | Shows today's forecast high/low beside the header's weather temperature. |
 | **Reduced margins** | Blank (0) | Shrinks the tile's inset so icon + text sit close to the edges. |
 
+## Conditional tiles
+
+Any tile can be set to show only while an entity is in a given state: a
+garage tile only while the door is open, a "someone at the door" camera
+button only while the doorbell sensor is on, a heating tile only while it's
+below 18°.
+
+| Rule | The tile shows while the entity's state… | Value |
+|------|------------------------------------------|-------|
+| **Always** (default) | — | — |
+| **is** | matches the value, or any of several separated by commas | e.g. `on`, `open, opening` |
+| **is not** | matches none of them | e.g. `off`, `off, unavailable` |
+| **is above** | is a number greater than the value | a number |
+| **is below** | is a number smaller than the value | a number |
+
+The condition entity can be any entity, not just the tile's own. Matching
+ignores case and spaces around each value. A number rule hides the tile when
+the state isn't a number (`unavailable`, `unknown`).
+
+On the panel, a hidden tile leaves its space empty: the tiles around it don't
+move. The tile stays hidden from boot until Home Assistant sends the entity's
+first state, and then follows it live.
+
+Changing the rule or its value on a tile applies live; pointing it at a
+different entity reboots the panel (see
+[Applying a new deck](config-api.md#applying-a-new-deck)).
+
 Verified against `web/card_types.ts` (the wire enum + labels) and
 `web/card_fields.ts` (per-type fields and flags) as of this writing.

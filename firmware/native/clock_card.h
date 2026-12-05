@@ -10,6 +10,7 @@
 #include "card_style.h"
 #include "clock.h"
 #include "fit_number.h"
+#include "posix_tz_parse.h"
 #include "theme.h"
 #include "timer_state.h"  // days_from_civil
 
@@ -39,9 +40,29 @@ struct ClockCard : Card {
 
   TileSpan default_size() const override { return {2, 2}; }
 
+  // ESPHome's ParsedTimezone, from our parser (posix_tz_parse.h).
+  static bool load_tz(const char *rule, esphome::time::ParsedTimezone &out) {
+    PosixTz tz;
+    if (!parse_posix_tz(rule, tz)) return false;
+    auto copy = [](const TzRule &r, esphome::time::DSTRule &d) {
+      d.time_seconds = r.time_seconds;
+      d.day = r.day;
+      d.type = static_cast<esphome::time::DSTRuleType>(r.type);
+      d.month = r.month;
+      d.week = r.week;
+      d.day_of_week = r.day_of_week;
+    };
+    out.std_offset_seconds = tz.std_offset_seconds;
+    out.dst_offset_seconds = tz.dst_offset_seconds;
+    copy(tz.dst_start, out.dst_start);
+    copy(tz.dst_end, out.dst_end);
+    return true;
+  }
+
+
   void build(lv_obj_t *cell, const CardConfig &cfg, const CardFonts &fonts) override {
     cell_ = cell;
-    world_ = !cfg.entity2.empty() && esphome::time::parse_posix_tz(cfg.entity2.c_str(), tz_);
+    world_ = !cfg.entity2.empty() && load_tz(cfg.entity2.c_str(), tz_);
 
     cap_lbl_ = lv_label_create(cell);
     if (fonts.caption) lv_obj_set_style_text_font(cap_lbl_, fonts.caption, 0);

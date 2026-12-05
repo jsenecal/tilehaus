@@ -22,6 +22,7 @@ const { encodeDeck, decodeDeckDocument } = loadTypeScriptModule("web/model/deck.
 const { cardTypeLabel } = loadTypeScriptModule("web/card_types.ts");
 
 const MEDIA_TYPE = "application/vnd.tilehaus.deck";
+const COND_WORDS = ["", "is", "is-not", "above", "below"];
 // Firmware older than the X-Deck-Max-Type header knows card types up to Back (22).
 const PANEL_MAX_TYPE_DEFAULT = 22;
 
@@ -134,7 +135,8 @@ function printState(s) {
   console.log(`pages ${JSON.stringify(d.pages)}${back.length ? "   back " + JSON.stringify(back) : ""}   grid ${d.gridCols}x${d.gridRows}   accent ${d.accent}   tiles ${d.cards.length}`);
   d.cards.forEach((c, i) => {
     console.log(`  #${i} type=${c.type} ${c.w}x${c.h} @(${c.col},${c.row}) page ${c.page}` +
-      `${c.entity ? " entity=" + c.entity : ""}${c.title ? " title=" + JSON.stringify(c.title) : ""}`);
+      `${c.entity ? " entity=" + c.entity : ""}${c.title ? " title=" + JSON.stringify(c.title) : ""}` +
+      `${c.condOp ? " if " + c.condEntity + " " + COND_WORDS[c.condOp] + " " + JSON.stringify(c.condValue) : ""}`);
   });
 }
 

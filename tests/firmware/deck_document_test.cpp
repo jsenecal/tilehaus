@@ -20,6 +20,9 @@
 #ifndef DECK_V7_FIXTURE
 #error "DECK_V7_FIXTURE path must be defined by the build"
 #endif
+#ifndef DECK_V8_FIXTURE
+#error "DECK_V8_FIXTURE path must be defined by the build"
+#endif
 
 static std::vector<uint8_t> read_fixture() {
   std::ifstream file(DECK_FIXTURE, std::ios::binary);
@@ -142,6 +145,40 @@ int main() {
     assert(back.size() == 2 && !back[0] && back[1]);
     assert(gc == 12 && gr == 7 && c.size() == 2 && c[1].page == 1);
   }
+  { // v7 tiles carry no condition: always shown
+    std::ifstream f(DECK_V7_FIXTURE, std::ios::binary);
+    std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::vector<CardConfig> c;
+    assert(tilehaus::decode_deck(b.data(), b.size(), c));
+    assert(c[0].cond_op == 0 && c[0].cond_entity.empty() && c[0].cond_value.empty());
+  }
+
+  { // v8 fixture: tile 1 has no condition, tile 2 shows while a door is open
+    std::ifstream f(DECK_V8_FIXTURE, std::ios::binary);
+    assert(f && "v8 fixture opens");
+    std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::vector<CardConfig> c;
+    assert(tilehaus::decode_deck(b.data(), b.size(), c));
+    assert(c.size() == 2);
+    assert(c[0].cond_op == 0 && c[0].cond_entity.empty());
+    assert(c[1].cond_op == tilehaus::kCondIs);
+    assert(c[1].cond_entity == "binary_sensor.front_door");
+    assert(c[1].cond_value == "on");
+    assert(c[1].entity == "lock.front_door");  // the strings before it are intact
+
+    // An op this firmware doesn't know is refused, with the reason.
+    std::vector<uint8_t> bad = b;
+    // Tile 2 ends: op, len + "binary_sensor.front_door" (24), len + "on" (2).
+    bad[bad.size() - 29] = tilehaus::kCondOpMax + 1;
+    std::vector<CardConfig> none;
+    std::string why;
+    assert(!tilehaus::decode_deck(bad.data(), bad.size(), none, nullptr, nullptr, nullptr, nullptr, &why));
+    assert(why.find("visibility condition") != std::string::npos);
+    // Cut before the op byte of the last tile.
+    std::vector<CardConfig> cut;
+    assert(!tilehaus::decode_deck(b.data(), b.size() - 1, cut));
+  }
+
   { // older documents have no page options: no Back buttons
     std::ifstream f(DECK_V6_FIXTURE, std::ios::binary);
     std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());

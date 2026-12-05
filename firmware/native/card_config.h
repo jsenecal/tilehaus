@@ -60,6 +60,11 @@ struct CardConfig {
   // Assigned by name in decode_deck, so struct order is independent of the wire.
   int col = 0, row = 0;
   int page = 0;  // which page this card lives on (0 = Home)
+  // Visibility condition (DECK v8, tile_condition.h): the tile shows only while
+  // cond_entity's state passes cond_op against cond_value. 0 = always shown.
+  int cond_op = 0;
+  std::string cond_entity;
+  std::string cond_value;
 };
 
 // The accent the deck itself specifies, captured when the deck loads.

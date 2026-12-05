@@ -1,3 +1,4 @@
+import { conditionMet, conditionSummary } from "./card_fields";
 import { cardTypeLabel } from "./card_types";
 import { canPlace, cardAt, moveCard, removeCard, swapCards, updateCard, type EditorState } from "./editor_state";
 import { type HaClient } from "./ha_client";
@@ -115,6 +116,20 @@ export function createGridPane(state: EditorState, rerender: () => void, opts: P
       back: pageBack && cornerTitle !== undefined && cornerTitle[1] === index,
     });
     tile.title = `${cardTypeLabel(card.type)}${card.entity ? " · " + card.entity : ""}`;
+
+    // A tile with a visibility condition: a badge, and dimmed while Home
+    // Assistant says the panel would hide it.
+    const shownWhen = conditionSummary(card);
+    if (shownWhen !== "") {
+      const condState = opts.ha.meta(card.condEntity)?.state;
+      const hiddenNow = haUp && condState !== undefined && !conditionMet(card.condOp, card.condValue, condState);
+      if (hiddenNow) tile.classList.add("cond-hidden");
+      const badge = document.createElement("div");
+      badge.className = "pv-cond";
+      badge.textContent = hiddenNow ? "IF · HIDDEN NOW" : "IF";
+      tile.append(badge);
+      tile.title += `\n${shownWhen}`;
+    }
 
     if (unknown) {
       const flag = document.createElement("div");

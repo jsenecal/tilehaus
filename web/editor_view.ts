@@ -10,7 +10,7 @@ import { UI_ICON_PATHS } from "./icon_catalog";
 import { iconSvg } from "./icon_svg";
 import { createHistory, type DeckSnapshot } from "./history";
 import { BackupError, backupFileName, exportSpec, parseSpec } from "./backup";
-import { cardFieldDefs, cardFlagDefs, fieldValue, flagValue, matchEntities, patchForField, patchForFlag } from "./card_fields";
+import { COND_OPS, cardFieldDefs, cardFlagDefs, fieldValue, flagValue, matchEntities, patchForCondOp, patchForField, patchForFlag } from "./card_fields";
 import { gridLimits } from "./model/grid_layout";
 import { TIME_ZONES } from "./time_zones";
 import { hex as hexColor, isBright } from "./tile_preview";
@@ -482,6 +482,35 @@ export function createEditorView(
       flag(def.label, flagValue(card, def.key), def.hint, (v) => patchForFlag(def.key, v));
     }
     form.append(flags);
+
+    // Visibility: the tile shows only while a condition on an entity holds.
+    const vis = el("div", "visibility");
+    const opSel = el("select");
+    for (const def of COND_OPS) {
+      const opt = el("option");
+      opt.value = String(def.op);
+      opt.textContent = def.label;
+      if (def.op === card.condOp) opt.selected = true;
+      opSel.append(opt);
+    }
+    opSel.onchange = () => {
+      const cur = state.cards[index];
+      if (cur === undefined) return;
+      updateCard(state, index, patchForCondOp(cur, Number(opSel.value)));
+      render();
+    };
+    vis.append(fieldRow("Show this tile", opSel,
+      "Hide the tile unless an entity is in a given state. A hidden tile leaves its space empty."));
+    const opDef = COND_OPS.find((d) => d.op === card.condOp);
+    if (card.condOp !== 0 && opDef !== undefined) {
+      const now = ha.meta(card.condEntity.trim())?.state;
+      vis.append(entityField("Condition entity", card.condEntity,
+        "The entity whose state decides. It can be any entity, not just this tile's."
+          + (now !== undefined ? ` Now: ${now}.` : ""),
+        (v) => ({ condEntity: v }), () => { render(); }));
+      vis.append(labelField("Value", card.condValue, opDef.hint, (v) => ({ condValue: v })));
+    }
+    form.append(vis);
 
     // Blank tiles: icon/text alignment within the tile.
     if (card.type === 0) {
