@@ -14,7 +14,7 @@ target_compile_definitions(deck_document_test PRIVATE
   DECK_V8_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/deck_v8_conditions.bin")
 add_test(NAME deck_document_test COMMAND deck_document_test)
 
-foreach(t grid_layout sensor_format slider_map toggle_state tile_scale forecast_helpers idle_state config_lock action_target timer_state garage_state gauge_state fit_text wifi_qr media_state media_art_scale deck_live tile_condition posix_tz_parse)
+foreach(t grid_layout sensor_format slider_map toggle_state tile_scale forecast_helpers idle_state config_lock action_target timer_state garage_state gauge_state fit_text wifi_qr media_state media_art_scale deck_live tile_condition posix_tz_parse light_event)
   add_executable(${t}_test ${t}_test.cpp)
   add_test(NAME ${t}_test COMMAND ${t}_test)
 endforeach()
