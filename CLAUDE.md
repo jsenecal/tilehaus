@@ -92,7 +92,7 @@ on the other. The per-device files exist for that:
 | file | host | panel |
 |---|---|---|
 | `firmware/tilehaus-office.yaml` | `tilehaus-office.local` · 192.168.254.127, wired only (no Wi-Fi) | office |
-| `firmware/tilehaus-lobby.yaml`  | `tilehaus-lobby.local` · .101  | lobby |
+| `firmware/tilehaus-lobby.yaml`  | `tilehaus-lobby.local` · 192.168.252.218, wired only (no Wi-Fi) | lobby |
 
 Each is a few lines: substitutions for `name`/`friendly_name`, then
 `packages: base: !include tilehaus.yaml`. Address panels by mDNS name — the DHCP
