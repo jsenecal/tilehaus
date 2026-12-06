@@ -68,6 +68,42 @@ triggers:
 
 Add `panel: tilehaus-office` to `event_data` to react to one panel only.
 
+## Light events
+
+Whenever someone changes a light from the panel (a light tile, the light
+popup's power, brightness, colour, colour temperature or per-light levels, a
+Toggle tile on a light, WLED's power button), the panel fires
+`esphome.tilehaus_light` just before it sends the command. An automation can
+use it to hand the room to the person: stop a dynamic scene, turn off auto
+scenes, or anything else that would paint over the change.
+
+| Field | Value |
+|---|---|
+| `entity` | The light, e.g. `light.living_room` |
+| `change` | `on`, `off`, `toggle`, `brightness`, `color` or `color_temp` |
+| `panel` | The panel's ESPHome name, e.g. `tilehaus-office` |
+
+Home Assistant also adds the panel's `device_id`. A slider drag sends many
+commands but one event: each light fires at most once every 2 seconds.
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.tilehaus_light
+    event_data:
+      panel: tilehaus-office
+actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.living_room_auto_scenes
+  - action: script.turn_on
+    target:
+      entity_id: script.living_room_stop_dynamic_scene
+```
+
+Every panel fires these, with no setting to turn on. An automation that
+doesn't listen for them is unaffected.
+
 ## Weather helpers
 
 Three cards show forecast data the panel cannot fetch itself — it has no HTTP

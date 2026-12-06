@@ -12,6 +12,9 @@
 #include <cstdio>
 #include "esphome/components/api/api_server.h"
 #include "esphome/components/api/api_pb2.h"
+#include "esphome/core/application.h"
+#include "esphome/core/hal.h"
+#include "light_event.h"
 
 namespace tilehaus {
 
@@ -136,17 +139,6 @@ inline void ha_subscribe(const std::string &entity, const char *attr,
   }
 }
 
-// Call a HA service on an entity (no extra data).
-inline void ha_call(const char *service, const std::string &entity) {
-  esphome::api::HomeassistantActionRequest req;
-  req.service = decltype(req.service)(service);
-  req.data.init(1);
-  auto &kv = req.data.emplace_back();
-  kv.key = decltype(kv.key)("entity_id");
-  kv.value = decltype(kv.value)(entity.c_str());
-  esphome::api::global_api_server->send_homeassistant_action(req);
-}
-
 // Fire a Home Assistant event (the name must start with "esphome.") with
 // string data. HA automations trigger on it with an `event` trigger.
 inline void ha_fire_event(const char *event,
@@ -163,9 +155,35 @@ inline void ha_fire_event(const char *event,
   esphome::api::global_api_server->send_homeassistant_action(req);
 }
 
+// A person changed a light from the panel: tell HA first (light_event.h),
+// so an automation can stop a scene that would paint over the change. Every
+// call helper below asks, so a new light control is covered without adding it.
+inline void ha_note_light(const char *service, const std::string &entity, const char *key) {
+  const char *change = light_change(service, entity, key);
+  if (change == nullptr) return;
+  static LightEventThrottle throttle;
+  if (!throttle.allow(entity, esphome::millis())) return;
+  ha_fire_event(kLightEvent, {{"entity", entity},
+                              {"change", change},
+                              {"panel", esphome::App.get_name()}});
+}
+
+// Call a HA service on an entity (no extra data).
+inline void ha_call(const char *service, const std::string &entity) {
+  ha_note_light(service, entity, nullptr);
+  esphome::api::HomeassistantActionRequest req;
+  req.service = decltype(req.service)(service);
+  req.data.init(1);
+  auto &kv = req.data.emplace_back();
+  kv.key = decltype(kv.key)("entity_id");
+  kv.value = decltype(kv.value)(entity.c_str());
+  esphome::api::global_api_server->send_homeassistant_action(req);
+}
+
 // Call a HA service with one extra data field.
 inline void ha_call_kv(const char *service, const std::string &entity,
                        const char *key, const std::string &value) {
+  ha_note_light(service, entity, key);
   esphome::api::HomeassistantActionRequest req;
   req.service = decltype(req.service)(service);
   req.data.init(2);
@@ -184,6 +202,7 @@ inline void ha_call_kv(const char *service, const std::string &entity,
 inline void ha_call_rgb(const std::string &entity, int r, int g, int b) {
   auto clamp = [](int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); };
   r = clamp(r); g = clamp(g); b = clamp(b);
+  ha_note_light("light.turn_on", entity, "rgb_color");
   esphome::api::HomeassistantActionRequest req;
   req.service = decltype(req.service)("light.turn_on");
   req.data.init(1);
